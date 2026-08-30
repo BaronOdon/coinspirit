@@ -1,0 +1,235 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coinspirit — mover a custódia</title>
+<style>
+  :root{color-scheme:dark}
+  body{background:#0F0F2A;color:#E0E0E8;font:15px/1.6 system-ui,sans-serif;
+       max-width:720px;margin:30px auto;padding:0 20px}
+  h1{background:linear-gradient(96deg,#00F0FF,#B14AFF);-webkit-background-clip:text;
+     background-clip:text;color:transparent;font-size:29px;margin:0 0 4px}
+  h2{font-size:17px;margin:0 0 4px}
+  .card{background:#16162D;border:1px solid rgba(224,224,232,.12);border-radius:12px;
+        padding:17px;margin:13px 0}
+  button{background:linear-gradient(96deg,#00F0FF,#B14AFF);color:#0F0F2A;border:0;
+         border-radius:10px;padding:12px 20px;font:600 15px system-ui;cursor:pointer}
+  button.danger{background:#FF7A7A;color:#160000}
+  button.ghost{background:none;color:#9098B0;border:1px solid rgba(224,224,232,.2);
+               font-size:13px;padding:8px 13px;font-weight:500}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  code{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#66F8FF;word-break:break-all}
+  .muted{color:#9098B0}.small{font-size:13px}.ok{color:#63E6A0}.err{color:#FF7A7A}
+  .stop{border-left:3px solid #FF7A7A;background:rgba(255,122,122,.10);
+        padding:13px 15px;border-radius:0 8px 8px 0;margin:14px 0;font-size:13px}
+  .warn{border-left:3px solid #FFB020;background:rgba(255,176,32,.07);
+        padding:11px 13px;border-radius:0 8px 8px 0;margin:10px 0;font-size:13px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td{padding:5px 0;border-bottom:1px solid rgba(224,224,232,.08)}
+  td:last-child{text-align:right;font-family:ui-monospace,Menlo,monospace;color:#66F8FF}
+  label{font-size:13px;color:#9098B0;display:block;margin-top:9px}
+  input{background:#0F0F2A;border:1px solid rgba(224,224,232,.2);border-radius:8px;
+        color:#E0E0E8;font:14px ui-monospace,Menlo,monospace;padding:11px;width:100%;
+        box-sizing:border-box;margin:5px 0}
+</style>
+
+<h1>Mover a custódia</h1>
+<p class="muted">Transferir o saldo de WSRO para uma carteira de hardware ou um multisig.
+<b>Isto é independente de renunciar à emissão</b> e protege contra uma ameaça diferente.</p>
+
+<div class="warn">
+  <b>Renunciar impede inflação. Isto impede roubo.</b> São coisas diferentes.<br>
+  Renunciar remove <code>mint</code> para sempre — ninguém poderá criar unidades novas. Mas o
+  saldo continua numa carteira comum: se essa chave for comprometida, as moedas são
+  <b>transferidas</b>, e nenhum controlo do contrato impede isso. Mover a custódia é o que
+  resolve essa parte, e é a maior melhoria de segurança disponível hoje.
+</div>
+
+<div class="card">
+  <h2>1. O que está exposto agora</h2>
+  <table id="state"><tr><td class="muted">lendo a blockchain…</td><td></td></tr></table>
+  <p><button class="ghost" id="refresh">Atualizar</button></p>
+</div>
+
+<div class="card">
+  <h2>2. Destino</h2>
+  <p class="small muted">Cole o endereço da carteira de hardware ou do multisig. Confira-o
+  <b>no ecrã do próprio dispositivo</b>, não apenas aqui — malware que troca endereços na área
+  de transferência é a forma mais comum de perder um saldo inteiro.</p>
+  <label>Endereço de destino</label>
+  <input id="dest" placeholder="0x…" autocomplete="off" spellcheck="false">
+  <p id="destOut" class="small muted">&nbsp;</p>
+
+  <div class="stop">
+    <b>⛔ Faça sempre um envio de teste primeiro.</b> Envie uma quantia mínima, confirme que ela
+    <i>aparece</i> no dispositivo de destino, e só depois envie o resto. Um endereço errado é
+    irreversível: não existe suporte, não existe estorno, e o saldo não volta.
+  </div>
+
+  <label>Quantidade a enviar (WSRO)</label>
+  <input id="amount" value="1">
+  <p>
+    <button class="ghost" id="fillTest">Preencher: envio de teste (1)</button>
+    <button class="ghost" id="fillAll">Preencher: saldo total</button>
+  </p>
+</div>
+
+<div class="card">
+  <h2>3. Confirmar e assinar</h2>
+  <p><button id="connect">Conectar carteira</button></p>
+  <p id="who" class="small muted">Não conectada.</p>
+  <label>Para habilitar, digite <b>TRANSFERIR</b> abaixo</label>
+  <input id="confirm" placeholder="TRANSFERIR" autocomplete="off" spellcheck="false">
+  <p><button id="go" class="danger" disabled>Transferir — irreversível</button></p>
+  <p id="out" class="small muted">&nbsp;</p>
+  <p class="small muted">Dados da transação, para conferir na carteira antes de assinar:<br>
+    para <code>0x8bda622a10fbb1e4a15b37507f65fc5b5755ceb8</code><br>
+    função <code>transfer(address,uint256)</code> — selector <code>0xa9059cbb</code><br>
+    valor em ETH <code>0</code></p>
+  <p id="calldata" class="small muted"></p>
+</div>
+
+<div class="warn"><b>Depois de mover:</b> a posição de liquidez no SushiSwap V3 é um NFT e
+<b>não se move com este ecrã</b> — é um token separado. Se quiser transferi-la também, tem de
+ser pelo gestor de posições.</div>
+
+<script type="module">
+const TOKEN = '0x8bda622a10fbb1e4a15b37507f65fc5b5755ceb8';
+const MAINNET = 1n;
+const $ = (id) => document.getElementById(id);
+const say = (id, m, cls = 'muted') => { $(id).className = 'small ' + cls; $(id).innerHTML = m; };
+const eth = (m, p = []) => window.ethereum.request({ method: m, params: p });
+const call = (to, data) => eth('eth_call', [{ to, data }, 'latest']);
+const pad = (a) => a.replace(/^0x/, '').toLowerCase().padStart(64, '0');
+const w = (n) => BigInt(n).toString(16).padStart(64, '0');
+const fmt = (v, d = 18) => {
+  const s = BigInt(v).toString().padStart(d + 1, '0');
+  const i = s.slice(0, s.length - d).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const f = s.slice(s.length - d).replace(/0+$/, '').slice(0, 6);
+  return f ? `${i}.${f}` : i;
+};
+/** Decimal string -> 18-dp integer, no floating point anywhere near a balance. */
+function units(value) {
+  const s = String(value).trim();
+  if (!/^\d*\.?\d*$/.test(s) || s === '' || s === '.') throw new Error('quantidade inválida');
+  const [i, f = ''] = s.split('.');
+  if (f.length > 18) throw new Error('casas decimais a mais (máx 18)');
+  return BigInt((i || '0') + f.padEnd(18, '0'));
+}
+
+let account = null;
+let balance = 0n;
+
+async function readState() {
+  const rows = [];
+  const add = (k, v) => rows.push(`<tr><td>${k}</td><td>${v}</td></tr>`);
+  try {
+    const owner = '0x' + (await call(TOKEN, '0x8da5cb5b')).slice(-40);
+    add('Dono do contrato', `<code>${owner}</code>`);
+    if (account) {
+      balance = BigInt(await call(TOKEN, '0x70a08231' + pad(account)));
+      add('Saldo desta carteira', fmt(balance) + ' WSRO');
+      const native = BigInt(await eth('eth_getBalance', [account, 'latest']));
+      add('ETH para gás', fmt(native));
+    } else {
+      add('Saldo', '<span class="muted">conecte a carteira</span>');
+    }
+  } catch (e) { add('Erro', String(e.message || e)); }
+  $('state').innerHTML = rows.join('');
+}
+$('refresh').onclick = readState;
+
+$('connect').onclick = async () => {
+  if (!window.ethereum) return say('who', 'Nenhuma carteira neste navegador.', 'err');
+  try {
+    [account] = await eth('eth_requestAccounts');
+    const chain = BigInt(await eth('eth_chainId'));
+    if (chain !== MAINNET) {
+      account = null;
+      return say('who', `Carteira na rede ${chain}. O Coinspirit está na Ethereum mainnet (1).`, 'err');
+    }
+    say('who', `Conectada como <code>${account}</code>`, 'ok');
+    await readState();
+    check();
+  } catch (e) { say('who', 'Erro: ' + e.message, 'err'); }
+};
+
+/* ⛔ The destination is checked before anything is enabled. The two mistakes
+   that actually lose balances are a mistyped address and sending to the token
+   contract itself, so both are refused explicitly rather than warned about. */
+function validDest() {
+  const d = $('dest').value.trim();
+  if (!/^0x[0-9a-fA-F]{40}$/.test(d)) {
+    if (d) say('destOut', 'Não é um endereço válido (0x + 40 caracteres hex).', 'err');
+    else say('destOut', '&nbsp;');
+    return null;
+  }
+  if (d.toLowerCase() === TOKEN.toLowerCase()) {
+    say('destOut', '⛔ Esse é o endereço do próprio contrato. Enviar para lá perde as moedas '
+      + 'para sempre.', 'err');
+    return null;
+  }
+  if (/^0x0+$/.test(d)) {
+    say('destOut', '⛔ Endereço zero — isso queima as moedas.', 'err');
+    return null;
+  }
+  if (account && d.toLowerCase() === account.toLowerCase()) {
+    say('destOut', 'Esse é o endereço de origem: não move nada.', 'err');
+    return null;
+  }
+  say('destOut', `Destino: <code>${d}</code> — confira este endereço no ecrã do dispositivo.`, 'ok');
+  return d;
+}
+
+function check() {
+  const d = validDest();
+  let amt = null;
+  try { amt = units($('amount').value); } catch { /* shown on submit */ }
+  const typed = $('confirm').value.trim().toUpperCase() === 'TRANSFERIR';
+  $('go').disabled = !(account && d && amt && amt > 0n && typed);
+  if (d && amt) {
+    $('calldata').innerHTML = 'dados <code>0xa9059cbb' + pad(d) + w(amt) + '</code>';
+  }
+}
+for (const id of ['dest', 'amount', 'confirm']) $(id).oninput = check;
+
+$('fillTest').onclick = () => { $('amount').value = '1'; check(); };
+$('fillAll').onclick = () => {
+  if (!balance) return say('out', 'Conecte a carteira primeiro para ler o saldo.', 'err');
+  $('amount').value = (balance / 10n ** 18n).toString();
+  check();
+};
+
+$('go').onclick = async () => {
+  try {
+    $('go').disabled = true;
+    const dest = validDest();
+    if (!dest) throw new Error('destino inválido');
+    const amt = units($('amount').value);
+    if (amt > balance) throw new Error(`saldo insuficiente: tem ${fmt(balance)} WSRO`);
+
+    const data = '0xa9059cbb' + pad(dest) + w(amt);
+    say('out', 'Confirme na carteira — leia o destino e a quantia antes de assinar…');
+    const hash = await eth('eth_sendTransaction',
+      [{ from: account, to: TOKEN, data, value: '0x0' }]);
+    say('out', `Enviada: <code>${hash}</code> — aguardando…`);
+    for (let i = 0; i < 200; i++) {
+      const r = await eth('eth_getTransactionReceipt', [hash]);
+      if (r) {
+        if (r.status === '0x1') {
+          say('out', `✓ ${fmt(amt)} WSRO enviados.<br><code>${hash}</code><br>`
+            + '<b>Confirme agora no dispositivo de destino antes de enviar mais.</b>', 'ok');
+          await readState();
+        } else { say('out', `A transação reverteu: <code>${hash}</code>`, 'err'); }
+        return;
+      }
+      await new Promise((r2) => setTimeout(r2, 2500));
+    }
+    say('out', 'Sem recibo após alguns minutos — confira no explorador.', 'err');
+  } catch (e) {
+    say('out', 'Erro: ' + (e.message || e), 'err');
+    check();
+  }
+};
+
+readState();
+</script>

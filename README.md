@@ -13,7 +13,36 @@ Issued by the **World Spiritual Responsibility Organization Ltd** (England & Wal
 | Contract | [`0x8bda622a10fbb1e4a15b37507f65fc5b5755ceb8`](https://etherscan.io/token/0x8bda622a10fbb1e4a15b37507f65fc5b5755ceb8) |
 | Chain | Ethereum mainnet (1) |
 | Decimals | 18 |
-| Supply | **21,000,000 — fixed and final** |
+| Supply | **21,000,000 — fixed** (see the disclosure below) |
+| Contract | `ERC20` + `Burnable` + `Pausable` + `Ownable` + `Permit` + **`FlashMint`**, OpenZeppelin v5.0.2 |
+| Source | verified on Etherscan, exact match, solc 0.8.25, MIT |
+
+### ⛔ Disclosure — flash minting
+
+The contract implements **ERC-3156 flash minting**, and `flashLoan` is **permissionless**: it is
+not owner-gated, and it is **not removed by renouncing ownership**.
+
+| | |
+|---|---|
+| `maxFlashLoan` | `2²⁵⁶ − 1 − totalSupply` — effectively unbounded |
+| `flashFee` | **0** |
+
+So the accurate statement of supply is:
+
+> **Between transactions, supply is exactly 21,000,000. Within a single atomic transaction,
+> anyone can mint an arbitrary amount for free, and it is destroyed again before that
+> transaction ends.**
+
+⛔ **Therefore: nothing on-chain should ever trust WSRO's `totalSupply()` or a WSRO spot price.**
+Both can be moved arbitrarily, at no cost, by anyone, inside one transaction. This is inert while
+a single pool exists and nothing prices off it; it becomes exploitable the moment a **second
+venue**, a **lending market**, or **any on-chain oracle** reads WSRO.
+
+⭐ **The bridge is designed around this.** It accounts in *proved burns*, never in `totalSupply`,
+and flash-minted units cannot be burned-and-claimed: burning them makes the loan unrepayable and
+the whole transaction reverts.
+
+This is published here rather than left to be discovered.
 
 ---
 
