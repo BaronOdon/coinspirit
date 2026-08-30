@@ -70,7 +70,8 @@ permanentemente a autoridade de emissão do Coinspirit (WSRO).</p>
 
 <div class="card">
   <h2>3. Confirmar e assinar</h2>
-  <p><button id="connect">Conectar carteira</button></p>
+  <p><button id="connect">Conectar carteira</button>
+     <button class="ghost" id="switch">Mudar para Ethereum mainnet</button></p>
   <p id="who" class="small muted">Não conectada.</p>
   <label>Para habilitar o botão, digite <b>RENUNCIAR</b> abaixo</label>
   <input id="confirm" placeholder="RENUNCIAR" autocomplete="off" spellcheck="false">
@@ -87,10 +88,39 @@ const TOKEN = '0x8bda622a10fbb1e4a15b37507f65fc5b5755ceb8';
 const RENOUNCE = '0x715018a6';       // renounceOwnership()
 const MAINNET = 1n;
 
+/* Reading must not depend on which network the wallet happens to be on.
+   The wallet is preferred when it is already on mainnet; otherwise a public
+   node answers, so the page can still show what is true while you switch.
+   ⛔ Reads only. Every transaction still goes through the wallet. */
+const PUBLIC_RPC = 'https://ethereum-rpc.publicnode.com';
+
 const $ = (id) => document.getElementById(id);
 const say = (id, m, cls = 'muted') => { $(id).className = 'small ' + cls; $(id).innerHTML = m; };
 const eth = (m, p = []) => window.ethereum.request({ method: m, params: p });
-const call = (to, data) => eth('eth_call', [{ to, data }, 'latest']);
+async function call(to, data) {
+  let onMainnet = false;
+  try { onMainnet = BigInt(await eth('eth_chainId')) === MAINNET; } catch { /* no wallet */ }
+  if (onMainnet) return eth('eth_call', [{ to, data }, 'latest']);
+  const r = await fetch(PUBLIC_RPC, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call',
+      params: [{ to, data }, 'latest'] }),
+  });
+  const j = await r.json();
+  if (j.error) throw new Error(j.error.message);
+  return j.result;
+}
+
+/* ⛔ `BigInt('0x')` throws with a message that says nothing about why. An empty
+   return means the call reached a chain where that address holds no code -
+   which is exactly what happens when the wallet is on the wrong network - so
+   say that instead. */
+const big = (hex) => {
+  if (!hex || hex === '0x') {
+    throw new Error('o contrato nao respondeu: endereco sem codigo nesta rede');
+  }
+  return BigInt(hex);
+};
 const pad = (a) => a.replace(/^0x/, '').toLowerCase().padStart(64, '0');
 const fmt = (v, d = 18) => {
   const s = BigInt(v).toString().padStart(d + 1, '0');
@@ -106,7 +136,7 @@ async function readState() {
   const add = (k, v) => rows.push(`<tr><td>${k}</td><td>${v}</td></tr>`);
   try {
     const owner = '0x' + (await call(TOKEN, '0x8da5cb5b')).slice(-40);
-    const supply = BigInt(await call(TOKEN, '0x18160ddd'));
+    const supply = big(await call(TOKEN, '0x18160ddd'));
     add('Fornecimento total', fmt(supply) + ' WSRO');
     const renounced = /^0x0+$/.test(owner);
     add('Dono do contrato', renounced
@@ -124,6 +154,25 @@ async function readState() {
 }
 
 $('refresh').onclick = readState;
+
+/* One click instead of hunting through the wallet's network menu. If Ethereum
+   mainnet is somehow absent it cannot be added programmatically - it is the
+   wallet's built-in default - so say so rather than fail silently. */
+$('switch').onclick = async () => {
+  if (!window.ethereum) return say('who', 'Nenhuma carteira neste navegador.', 'err');
+  try {
+    await eth('wallet_switchEthereumChain', [{ chainId: '0x1' }]);
+    say('who', 'Rede alterada para Ethereum mainnet. Conecte a carteira.', 'ok');
+    await readState();
+  } catch (e) {
+    say('who', 'Nao foi possivel mudar de rede: ' + (e.message || e)
+      + ' - mude manualmente para Ethereum Mainnet na carteira.', 'err');
+  }
+};
+
+/* Follow the wallet rather than making the operator reload after switching. */
+window.ethereum?.on?.('chainChanged', () => { readState(); });
+window.ethereum?.on?.('accountsChanged', () => { readState(); });
 
 $('connect').onclick = async () => {
   if (!window.ethereum) return say('who', 'Nenhuma carteira neste navegador.', 'err');

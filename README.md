@@ -13,8 +13,8 @@ Issued by the **World Spiritual Responsibility Organization Ltd** (England & Wal
 | Contract | [`0x8bda622a10fbb1e4a15b37507f65fc5b5755ceb8`](https://etherscan.io/token/0x8bda622a10fbb1e4a15b37507f65fc5b5755ceb8) |
 | Chain | Ethereum mainnet (1) |
 | Decimals | 18 |
-| Supply | **21,000,000 — fixed** (see the disclosure below) |
-| Contract | `ERC20` + `Burnable` + `Pausable` + `Ownable` + `Permit` + **`FlashMint`**, OpenZeppelin v5.0.2 |
+| Supply | **21,000,000 — fixed and FINAL.** Mint authority renounced 30 Aug 2026; `owner()` is the zero address and `mint()` reverts for everyone, permanently. See the flash-mint disclosure below. |
+| Implementation | `ERC20` + `Burnable` + `Pausable` + `Ownable` + `Permit` + **`FlashMint`**, OpenZeppelin v5.0.2 |
 | Source | verified on Etherscan, exact match, solc 0.8.25, MIT |
 
 ### ⛔ Disclosure — flash minting
@@ -138,21 +138,32 @@ code on both sides, not documented and hoped for.
 ## Layout
 
 ```
-src/attest.js      the attestation format and the register
-test/attest.mjs    39 checks — authority, privacy, priority, truncation
+src/attest.js                        the attestation format and the register
+test/attest.mjs                      39 checks — authority, privacy, priority, truncation
+contracts/CoinspiritCertificate.sol  certificates as soulbound tokens over the register
+contracts/build-and-test.mjs         27 checks, compiled and EXECUTED in a local EVM
+web/renounce.html                    the mint-authority renounce (done, 30 Aug 2026)
+web/custody.html                     moving the balance to a hardware wallet or multisig
+serve.js                             serves web/ locally, so a wallet will inject
 ```
 
 ```bash
-npm test
+npm test              # the register
+npm run test:contracts # compiles and runs the Solidity
 ```
 
-No dependencies.
+One dependency: `ethereum-cryptography`, for **keccak256**. ⛔ Not `node:crypto`'s `sha3-256` —
+that is NIST SHA3, a different function, and an earlier draft used it. Solidity would never have
+agreed, and every attestation id would have been silently different forever. The contract harness
+now asserts the two sides derive identical ids rather than assuming it.
 
 ## Status
 
-⚠ **The attestation library is reference software and the register is not yet deployed.** The
-coin exists and is live on Ethereum; the register described here is the specification and its
-reference implementation. Nothing in this repository has been audited.
+- ✅ **The coin is live on Ethereum, and its mint authority is renounced** (30 Aug 2026).
+  `owner()` is the zero address; `mint()` and `pause()` revert for everyone, permanently.
+- ⚠ **The certificate register is NOT deployed.** `contracts/CoinspiritCertificate.sol` is
+  written and its 27 checks execute in a local EVM, but nothing is on chain.
+- ⚠ **Nothing in this repository has been audited.**
 
 ## Licence
 

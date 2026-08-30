@@ -75,7 +75,8 @@
 
 <div class="card">
   <h2>3. Confirmar e assinar</h2>
-  <p><button id="connect">Conectar carteira</button></p>
+  <p><button id="connect">Conectar carteira</button>
+     <button class="ghost" id="switch">Mudar para Ethereum mainnet</button></p>
   <p id="who" class="small muted">Não conectada.</p>
   <label>Para habilitar, digite <b>TRANSFERIR</b> abaixo</label>
   <input id="confirm" placeholder="TRANSFERIR" autocomplete="off" spellcheck="false">
@@ -95,10 +96,36 @@ ser pelo gestor de posições.</div>
 <script type="module">
 const TOKEN = '0x8bda622a10fbb1e4a15b37507f65fc5b5755ceb8';
 const MAINNET = 1n;
+/* Reads fall back to a public node when the wallet is on another network, so
+   the balances shown are always the real mainnet ones. Reads only - every
+   transaction still goes through the wallet. */
+const PUBLIC_RPC = 'https://ethereum-rpc.publicnode.com';
+
 const $ = (id) => document.getElementById(id);
 const say = (id, m, cls = 'muted') => { $(id).className = 'small ' + cls; $(id).innerHTML = m; };
 const eth = (m, p = []) => window.ethereum.request({ method: m, params: p });
-const call = (to, data) => eth('eth_call', [{ to, data }, 'latest']);
+async function call(to, data) {
+  let onMainnet = false;
+  try { onMainnet = BigInt(await eth('eth_chainId')) === MAINNET; } catch { /* no wallet */ }
+  if (onMainnet) return eth('eth_call', [{ to, data }, 'latest']);
+  const r = await fetch(PUBLIC_RPC, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call',
+      params: [{ to, data }, 'latest'] }),
+  });
+  const j = await r.json();
+  if (j.error) throw new Error(j.error.message);
+  return j.result;
+}
+
+/* An empty return means that address holds no code on the chain answering -
+   the wrong-network case. `BigInt('0x')` throws saying nothing useful. */
+const big = (hex) => {
+  if (!hex || hex === '0x') {
+    throw new Error('o contrato nao respondeu: endereco sem codigo nesta rede');
+  }
+  return BigInt(hex);
+};
 const pad = (a) => a.replace(/^0x/, '').toLowerCase().padStart(64, '0');
 const w = (n) => BigInt(n).toString(16).padStart(64, '0');
 const fmt = (v, d = 18) => {
@@ -126,7 +153,7 @@ async function readState() {
     const owner = '0x' + (await call(TOKEN, '0x8da5cb5b')).slice(-40);
     add('Dono do contrato', `<code>${owner}</code>`);
     if (account) {
-      balance = BigInt(await call(TOKEN, '0x70a08231' + pad(account)));
+      balance = big(await call(TOKEN, '0x70a08231' + pad(account)));
       add('Saldo desta carteira', fmt(balance) + ' WSRO');
       const native = BigInt(await eth('eth_getBalance', [account, 'latest']));
       add('ETH para gás', fmt(native));
@@ -137,6 +164,19 @@ async function readState() {
   $('state').innerHTML = rows.join('');
 }
 $('refresh').onclick = readState;
+
+$('switch').onclick = async () => {
+  if (!window.ethereum) return say('who', 'Nenhuma carteira neste navegador.', 'err');
+  try {
+    await eth('wallet_switchEthereumChain', [{ chainId: '0x1' }]);
+    say('who', 'Rede alterada para Ethereum mainnet. Conecte a carteira.', 'ok');
+    await readState();
+  } catch (e) {
+    say('who', 'Nao foi possivel mudar de rede: ' + (e.message || e), 'err');
+  }
+};
+window.ethereum?.on?.('chainChanged', () => { account = null; readState(); });
+window.ethereum?.on?.('accountsChanged', () => { account = null; readState(); });
 
 $('connect').onclick = async () => {
   if (!window.ethereum) return say('who', 'Nenhuma carteira neste navegador.', 'err');
