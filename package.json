@@ -1,0 +1,14 @@
+{
+  "name": "coinspirit",
+  "version": "0.1.0",
+  "description": "Coinspirit (WSRO) - a fixed-supply coin whose transactions carry a public register of certification, bridging Ethereum and the Molibra network.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "World Spiritual Responsibility Organization Ltd",
+  "homepage": "https://github.com/BaronOdon/coinspirit#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/BaronOdon/coinspirit.git" },
+  "keywords": ["attestation", "certification", "erc20", "ethereum", "molibra", "wsro", "coinspirit"],
+  "engines": { "node": ">=20" },
+  "files": ["src/", "web/", "README.md", "SPEC-ATTESTATION.md", "LICENSE", "NOTICE"],
+  "scripts": { "test": "node test/attest.mjs" }
+}

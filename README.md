@@ -1,0 +1,130 @@
+# Coinspirit (WSRO)
+
+**A fixed-supply coin whose transactions carry a public register of certification, and which
+moves between Ethereum and the Molibra network.**
+
+Issued by the **World Spiritual Responsibility Organization Ltd** (England & Wales, company
+**13286593**), holder of UK trade mark **UK00003808238**.
+
+| | |
+|---|---|
+| Name | Coinspirit |
+| Symbol | **WSRO** |
+| Contract | [`0x8bda622a10fbb1e4a15b37507f65fc5b5755ceb8`](https://etherscan.io/token/0x8bda622a10fbb1e4a15b37507f65fc5b5755ceb8) |
+| Chain | Ethereum mainnet (1) |
+| Decimals | 18 |
+| Supply | **21,000,000 — fixed and final** |
+
+---
+
+## One intent, two instruments, two bodies of law
+
+WSRO certifies **spiritual responsibility**. It does so in the real environment through
+registered marks, and in the virtual environment through this coin. **Same intent. Different
+law. Different environment.**
+
+| | Registered marks | Coinspirit |
+|---|---|---|
+| **Intent** | certify spiritual responsibility | certify spiritual responsibility |
+| **Environment** | real | virtual |
+| **Instrument** | UK IPO **UK00003808238** · INPI (BR) | attestations carried by WSRO transactions |
+| **Governing law** | trade mark statute of each jurisdiction | the token's own published rules, and general law |
+| **Granted by** | a state examiner, after examination and opposition | the issuer, signing |
+| **Enforced as** | a statutory monopoly, in court | evidence of what the issuer asserted, and when |
+
+⛔ **Neither instrument inherits the other's rights, and neither substitutes for the other.** The
+marks protect the *name*, under a law written for names. The coin records the *certification*,
+under rules written for records. Reading either as the other is the one mistake this table
+exists to prevent — including reading a chain attestation as if it conferred rights in a mark.
+
+That separation is the design, not a disclaimer on it. What the virtual instrument adds that a
+registry cannot:
+
+- **a date nobody can move** — the block fixes when the assertion was made;
+- **an issuer who cannot deny it** — the transaction is signed;
+- **verification by strangers** — anyone re-derives the record from public data, without asking
+  the issuer, the subject, or any registry operator, and without a fee or an office hour.
+
+⚠ The INPI registration number should be filled in here from the certificate; it is deliberately
+left blank rather than guessed.
+
+## ⭐ The subject is a commitment, never a name
+
+A register of people written in the clear on an immutable public chain is a data-protection
+problem with no fix — **UK GDPR art. 17** and **LGPD art. 18** give a right to erasure, and an
+immutable chain cannot erase.
+
+So the subject field holds `H(identity ‖ salt)`. The holder proves a record is theirs by
+revealing the salt to whoever needs to check; everybody else sees an opaque 32 bytes. Re-committing
+the same identity with a fresh salt produces an unlinkable commitment, so two records cannot be
+tied to one person by inspection.
+
+**The register stays public and verifiable. The people in it do not become public.** Those two
+are usually traded against each other. Here they are not.
+
+## What the register does
+
+Four actions, which is what a register needs:
+
+| Action | Effect |
+|---|---|
+| `CERTIFY` | creates a record, dated, with an optional expiry |
+| `RENEW` | extends the expiry — ⭐ **without moving the issue date**, so priority survives |
+| `REVOKE` | withdraws it from that moment on |
+| `AMEND` | corrects the backing-document reference, date unchanged |
+
+⛔ **Only the issuer of a record may revoke, renew or amend it.** Without that rule anybody could
+cancel anybody's certification, and the register would attest nothing.
+
+⭐ **Revocation is not erasure.** A record revoked today is still valid for every date before the
+revocation. A register records history; it does not rewrite it.
+
+## The coin, and why the two are the same thing
+
+An attestation is carried by an ordinary **transaction of the coin**, so certifying and paying
+for the certification are one event, and the record inherits the transaction's date, its
+signature and its permanence. The coin is not decoration on the register — it is what makes an
+entry cost something, which is what stops a register from filling with noise.
+
+## The bridge between the two networks
+
+Coinspirit is the asset that moves between **Ethereum** and **[Molibra](https://github.com/BaronOdon/molibra)**,
+and the design is **burn-and-mint, not lock-and-mint**:
+
+- units are **destroyed** on Ethereum and **recreated** on Molibra against that named burn;
+- there is **no vault** — nothing to steal, and no custodian;
+- each burn is claimable **exactly once**, keyed on its origin transaction hash;
+- the Molibra side is **capped**, and the cap rises only in **announced, bounded steps**.
+
+⭐ **With minting renounced on Ethereum, the total across both chains is conserved and
+permanently bounded by 21,000,000**, because the only way to create a unit on one chain is to
+destroy one on the other. That is a stronger and more checkable statement than "fixed supply on
+Ethereum", and anyone can verify it from public data on both chains.
+
+⛔ **What never crosses:** Molibra's chalk token **GIZ**, and any token declaring a `social`,
+`purchase` or `electoral` purpose — in any wrapping. Those are non-transferable by design, and a
+bridged claim on one would manufacture the market that design denies. The rule is enforced in
+code on both sides, not documented and hoped for.
+
+## Layout
+
+```
+src/attest.js      the attestation format and the register
+test/attest.mjs    39 checks — authority, privacy, priority, truncation
+```
+
+```bash
+npm test
+```
+
+No dependencies.
+
+## Status
+
+⚠ **The attestation library is reference software and the register is not yet deployed.** The
+coin exists and is live on Ethereum; the register described here is the specification and its
+reference implementation. Nothing in this repository has been audited.
+
+## Licence
+
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

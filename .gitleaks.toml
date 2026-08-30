@@ -1,0 +1,24 @@
+# Gitleaks configuration for the Coinspirit repository.
+#
+# Extends the default rules; nothing is disabled. The single allowlist entry
+# below is a PUBLIC Ethereum contract address, not a secret.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = """
+The Coinspirit (WSRO) token contract address on Ethereum mainnet.
+
+This is a public address, published on Etherscan and in this repository's README
+on purpose - it is how anyone verifies the token. Gitleaks' generic-api-key rule
+matches it on entropy alone, because a 40-hex string looks like a key to a
+heuristic that does not know what an Ethereum address is.
+
+Allowlisted by exact literal rather than by a pattern for 40-hex strings: a
+broad rule would also hide a real private key that happened to be truncated,
+and the point of the scanner is to catch exactly that.
+"""
+regexes = [
+  '''0x8bda622a10fbb1e4a15b37507f65fc5b5755ceb8''',
+]

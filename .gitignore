@@ -1,0 +1,8 @@
+node_modules/
+*.key
+*.salt
+data/
+data-*/
+HANDOFF.md
+.env
+.env.*

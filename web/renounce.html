@@ -1,0 +1,180 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coinspirit — tornar os 21 milhões definitivos</title>
+<style>
+  :root{color-scheme:dark}
+  body{background:#0F0F2A;color:#E0E0E8;font:15px/1.6 system-ui,sans-serif;
+       max-width:720px;margin:30px auto;padding:0 20px}
+  h1{background:linear-gradient(96deg,#00F0FF,#B14AFF);-webkit-background-clip:text;
+     background-clip:text;color:transparent;font-size:29px;margin:0 0 4px}
+  h2{font-size:17px;margin:0 0 4px}
+  .card{background:#16162D;border:1px solid rgba(224,224,232,.12);border-radius:12px;
+        padding:17px;margin:13px 0}
+  button{background:linear-gradient(96deg,#00F0FF,#B14AFF);color:#0F0F2A;border:0;
+         border-radius:10px;padding:12px 20px;font:600 15px system-ui;cursor:pointer}
+  button.danger{background:#FF7A7A;color:#160000}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  code{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:#66F8FF;word-break:break-all}
+  .muted{color:#9098B0}.small{font-size:13px}.ok{color:#63E6A0}.err{color:#FF7A7A}
+  .stop{border-left:3px solid #FF7A7A;background:rgba(255,122,122,.10);
+        padding:13px 15px;border-radius:0 8px 8px 0;margin:14px 0;font-size:13px}
+  .warn{border-left:3px solid #FFB020;background:rgba(255,176,32,.07);
+        padding:11px 13px;border-radius:0 8px 8px 0;margin:10px 0;font-size:13px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td{padding:5px 0;border-bottom:1px solid rgba(224,224,232,.08)}
+  td:last-child{text-align:right;font-family:ui-monospace,Menlo,monospace;color:#66F8FF}
+  label{font-size:13px;color:#9098B0;display:block;margin-top:9px}
+  input{background:#0F0F2A;border:1px solid rgba(224,224,232,.2);border-radius:8px;
+        color:#E0E0E8;font:14px ui-monospace,Menlo,monospace;padding:11px;width:100%;
+        box-sizing:border-box;margin:5px 0}
+</style>
+
+<h1>Tornar os 21 milhões definitivos</h1>
+<p class="muted">Uma única transação em <code>0x8bda622a…5ceb8</code> que remove
+permanentemente a autoridade de emissão do Coinspirit (WSRO).</p>
+
+<div class="stop">
+  <b>⛔ Isto é irreversível. Não existe caminho de volta.</b><br><br>
+  <code>renounceOwnership()</code> define o dono do contrato como o endereço zero. Depois disso,
+  <b>ninguém</b> — nem você — pode voltar atrás. Você perde permanentemente:
+  <ul style="margin:8px 0 0 18px;padding:0">
+    <li><b>mint(address,uint256)</b> — nenhuma unidade nova poderá existir jamais. <i>Este é o
+      objetivo.</i></li>
+    <li><b>pause() / unpause()</b> — nunca mais será possível congelar transferências, nem em
+      caso de exploração. O Bitcoin também não tem esse botão: é o mesmo preço da mesma
+      neutralidade.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>1. O que você está prestes a fixar</h2>
+  <table id="state"><tr><td class="muted">lendo a blockchain…</td><td></td></tr></table>
+  <p><button id="refresh" class="small">Atualizar</button></p>
+</div>
+
+<div class="card">
+  <h2>2. O que sobrevive</h2>
+  <p class="small muted">Verificado por simulação contra o contrato ao vivo, não presumido:</p>
+  <table>
+    <tr><td><b>burn(uint256)</b> — queimar continua funcionando para qualquer titular</td>
+        <td class="ok">sobrevive</td></tr>
+    <tr><td>transferências, aprovações, saldos</td><td class="ok">sobrevivem</td></tr>
+    <tr><td>a ponte queima-e-emite para a Molibra</td><td class="ok">sobrevive</td></tr>
+    <tr><td><b>mint</b>, <b>pause</b>, <b>unpause</b></td><td class="err">removidos para sempre</td></tr>
+  </table>
+  <div class="warn">⭐ É porque <code>burn</code> sobrevive que a ponte continua possível. Com a
+  emissão renunciada, <b>o total somado das duas redes fica permanentemente limitado a
+  21.000.000</b> — a única forma de criar uma unidade numa rede é destruir uma na outra.</div>
+</div>
+
+<div class="card">
+  <h2>3. Confirmar e assinar</h2>
+  <p><button id="connect">Conectar carteira</button></p>
+  <p id="who" class="small muted">Não conectada.</p>
+  <label>Para habilitar o botão, digite <b>RENUNCIAR</b> abaixo</label>
+  <input id="confirm" placeholder="RENUNCIAR" autocomplete="off" spellcheck="false">
+  <p><button id="go" class="danger" disabled>Renunciar a emissão — irreversível</button></p>
+  <p id="out" class="small muted">&nbsp;</p>
+  <p class="small muted">Dados da transação, para conferir na carteira antes de assinar:<br>
+    para <code>0x8bda622a10fbb1e4a15b37507f65fc5b5755ceb8</code><br>
+    dados <code>0x715018a6</code> &nbsp;(<code>renounceOwnership()</code>)<br>
+    valor <code>0</code></p>
+</div>
+
+<script type="module">
+const TOKEN = '0x8bda622a10fbb1e4a15b37507f65fc5b5755ceb8';
+const RENOUNCE = '0x715018a6';       // renounceOwnership()
+const MAINNET = 1n;
+
+const $ = (id) => document.getElementById(id);
+const say = (id, m, cls = 'muted') => { $(id).className = 'small ' + cls; $(id).innerHTML = m; };
+const eth = (m, p = []) => window.ethereum.request({ method: m, params: p });
+const call = (to, data) => eth('eth_call', [{ to, data }, 'latest']);
+const pad = (a) => a.replace(/^0x/, '').toLowerCase().padStart(64, '0');
+const fmt = (v, d = 18) => {
+  const s = BigInt(v).toString().padStart(d + 1, '0');
+  const i = s.slice(0, s.length - d).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const f = s.slice(s.length - d).replace(/0+$/, '').slice(0, 6);
+  return f ? `${i}.${f}` : i;
+};
+
+let account = null;
+
+async function readState() {
+  const rows = [];
+  const add = (k, v) => rows.push(`<tr><td>${k}</td><td>${v}</td></tr>`);
+  try {
+    const owner = '0x' + (await call(TOKEN, '0x8da5cb5b')).slice(-40);
+    const supply = BigInt(await call(TOKEN, '0x18160ddd'));
+    add('Fornecimento total', fmt(supply) + ' WSRO');
+    const renounced = /^0x0+$/.test(owner);
+    add('Dono do contrato', renounced
+      ? '<span class="ok">endereço zero — já renunciado</span>'
+      : `<code>${owner}</code>`);
+    add('Emissão possível hoje', renounced
+      ? '<span class="ok">não</span>'
+      : '<span class="err">sim — o dono pode emitir</span>');
+    if (renounced) {
+      $('go').disabled = true;
+      say('out', 'Já renunciado. Nada a fazer — os 21.000.000 são definitivos.', 'ok');
+    }
+  } catch (e) { add('Erro', String(e.message || e)); }
+  $('state').innerHTML = rows.join('');
+}
+
+$('refresh').onclick = readState;
+
+$('connect').onclick = async () => {
+  if (!window.ethereum) return say('who', 'Nenhuma carteira neste navegador.', 'err');
+  try {
+    [account] = await eth('eth_requestAccounts');
+    const chain = BigInt(await eth('eth_chainId'));
+    if (chain !== MAINNET) {
+      return say('who', `Carteira na rede ${chain}. O Coinspirit está na Ethereum mainnet (1).`, 'err');
+    }
+    const owner = '0x' + (await call(TOKEN, '0x8da5cb5b')).slice(-40);
+    if (owner.toLowerCase() !== account.toLowerCase()) {
+      return say('who', `Conectada como <code>${account}</code>, mas o dono do contrato é `
+        + `<code>${owner}</code>. Só o dono pode renunciar.`, 'err');
+    }
+    say('who', `Conectada como <code>${account}</code> — é o dono do contrato.`, 'ok');
+    check();
+  } catch (e) { say('who', 'Erro: ' + e.message, 'err'); }
+};
+
+// Two independent gates: the right wallet, and the typed word. Neither alone
+// arms the button — this transaction cannot be undone by any later one.
+const check = () => {
+  $('go').disabled = !(account && $('confirm').value.trim().toUpperCase() === 'RENUNCIAR');
+};
+$('confirm').oninput = check;
+
+$('go').onclick = async () => {
+  try {
+    $('go').disabled = true;
+    say('out', 'Confirme na carteira — leia os dados antes de assinar…');
+    const hash = await eth('eth_sendTransaction',
+      [{ from: account, to: TOKEN, data: RENOUNCE, value: '0x0' }]);
+    say('out', `Enviada: <code>${hash}</code> — aguardando…`);
+    for (let i = 0; i < 200; i++) {
+      const r = await eth('eth_getTransactionReceipt', [hash]);
+      if (r) {
+        if (r.status === '0x1') {
+          say('out', `✓ Emissão renunciada. Os 21.000.000 agora são aritmética, não intenção.`
+            + `<br><code>${hash}</code>`, 'ok');
+          await readState();
+        } else { say('out', `A transação reverteu: <code>${hash}</code>`, 'err'); }
+        return;
+      }
+      await new Promise((r2) => setTimeout(r2, 2500));
+    }
+    say('out', 'Sem recibo após alguns minutos — confira no explorador.', 'err');
+  } catch (e) {
+    say('out', 'Erro: ' + (e.message || e), 'err');
+    check();
+  }
+};
+
+readState();
+</script>
