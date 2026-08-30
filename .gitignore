@@ -6,3 +6,6 @@ data-*/
 HANDOFF.md
 .env
 .env.*
+
+# runtime logs from serve.js
+*.log
