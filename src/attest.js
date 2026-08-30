@@ -44,9 +44,19 @@
  * have to be.
  */
 
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
+import { keccak256 } from 'ethereum-cryptography/keccak.js';
 
-const keccakish = (bytes) => createHash('sha3-256').update(bytes).digest();
+/**
+ * ⛔ keccak256, NOT node:crypto's 'sha3-256'.
+ *
+ * They are different functions - the padding differs - and an earlier draft of
+ * this file used the NIST one. Solidity's keccak256 would never have agreed
+ * with it, which means an attestation minted on chain and the same attestation
+ * computed here would have had different ids, silently, forever. The harness in
+ * bridge/ now asserts the two agree rather than assuming it.
+ */
+const keccakish = (bytes) => Buffer.from(keccak256(Uint8Array.from(bytes)));
 const hex = (b) => '0x' + Buffer.from(b).toString('hex');
 const bytes = (h) => Buffer.from(String(h).replace(/^0x/, ''), 'hex');
 const utf8 = (s) => Buffer.from(String(s), 'utf8');
